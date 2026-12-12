@@ -1,0 +1,99 @@
+{% extends 'Juegomania/base.html' %}
+
+{% block title %}{{ juego.nombre }} - Juego Manía{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'catalogo' %}" class="text-decoration-none text-dark fw-semibold">
+        <i class="fa-solid fa-arrow-left me-1"></i> Volver al catálogo
+    </a>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4 p-4 p-md-5 bg-white">
+    <div class="row g-5 align-items-center">
+        <!-- Imagen del Juego -->
+        <div class="col-md-5 text-center">
+            {% if juego.imagen %}
+                <img src="{{ juego.imagen.url }}" alt="{{ juego.nombre }}" class="img-fluid rounded-4 shadow" style="max-height: 400px; object-fit: cover;">
+            {% else %}
+                <div class="bg-secondary text-white rounded-4 d-flex align-items-center justify-content-center" style="height: 350px;">
+                    <i class="fa-solid fa-image fa-4x"></i>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Datos y Formulario -->
+        <div class="col-md-7">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="fw-bold text-dark mb-0">{{ juego.nombre }}</h1>
+                {% if juego.stock == 0 %}
+                    <span class="badge bg-danger fs-6 px-3 py-2">Agotado</span>
+                {% endif %}
+            </div>
+
+            <h3 class="text-primary fw-bold mb-3">{{ juego.precio_clp }}</h3>
+
+            <p class="mb-2 text-muted">
+                <i class="fa-solid fa-tag me-1 text-dark"></i> <strong>Categoría:</strong> {{ juego.categoria.nombre }}
+            </p>
+
+            {% if juego.descripcion %}
+                <p class="text-secondary mb-3">{{ juego.descripcion }}</p>
+            {% endif %}
+
+            <div class="mb-4">
+                {% if juego.stock > 0 %}
+                    <span class="badge bg-light text-dark border px-3 py-2 fs-6">
+                        <i class="fa-solid fa-boxes-stacked me-1 text-success"></i> Stock disponible: {{ juego.stock }} unidades
+                    </span>
+                {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger px-3 py-2 fs-6">
+                        <i class="fa-solid fa-circle-exclamation me-1"></i> Sin unidades disponibles (Agotado)
+                    </span>
+                {% endif %}
+            </div>
+
+            <hr class="my-4">
+
+            {% if error_mensaje %}
+                <div class="alert alert-danger rounded-3">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ error_mensaje }}
+                </div>
+            {% endif %}
+
+            <!-- Regla: Si no hay stock, no permite hacer pedidos -->
+            {% if juego.stock > 0 %}
+                <h4 class="fw-bold mb-3">Formulario de Pedido</h4>
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre del Cliente</label>
+                        <input type="text" name="nombre" class="form-control" required placeholder="Ej: Sebastián Pérez">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Correo Electrónico</label>
+                        <input type="email" name="correo" class="form-control" required placeholder="cliente@correo.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Teléfono</label>
+                        <input type="text" name="telefono" class="form-control" required placeholder="912345678">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Cantidad (Máximo 5)</label>
+                        <input type="number" name="cantidad" class="form-control" value="1" min="1" max="{% if juego.stock < 5 %}{{ juego.stock }}{% else %}5{% endif %}" required>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-bold fs-5">
+                        <i class="fa-solid fa-check me-1"></i> Confirmar Pedido
+                    </button>
+                </form>
+            {% else %}
+                <div class="alert alert-secondary text-center py-4 rounded-4 border-0">
+                    <i class="fa-solid fa-ban fa-2x text-danger mb-2"></i>
+                    <h5 class="fw-bold text-dark">Producto Agotado</h5>
+                    <p class="mb-0 text-muted">Actualmente no contamos con stock para este juego, por lo que no es posible realizar pedidos.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+<a href="{% url 'login' %}{% if destino %}?next={{ destino|urlencode:'' }}{% endif %}"
+   class="btn btn-sm text-white">Iniciar sesión</a>
+<a href="{% url 'registro' %}{% if destino %}?next={{ destino|urlencode:'' }}{% endif %}"
+   class="btn btn-warning btn-sm fw-semibold">Registrarse</a>

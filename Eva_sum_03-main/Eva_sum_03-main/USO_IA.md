@@ -1,3 +1,37 @@
 Utilice la ia para realizar los templates, especificamente como para las plantillas, tambien me apoye con el tema de las vistas (html y bootstrap), para que se vean bien reflejadas.
 Al igual que para la solucion de errores, ya que me estanque en algunos puntos, como por ejemplo: al momento de dejar un juego como no disponible, que este no se muestre en la pagina inicial( me seguia apareciendo)
 Tambien me apoye para la creacion de models en los models.
+
+## Taller final TI3041 — Juegomania
+
+### 12 de diciembre de 2026 · Preparación y auditoría
+
+Se utilizó ChatGPT para preparar las indicaciones del taller. La primera interpretación de la pauta correspondía a otra evaluación. Tras revisar el documento oficial se mantuvieron la tienda de juegos, sus plantillas Django, el panel y el máximo de cinco unidades.
+
+OpenAI Codex inspeccionó el historial, el proyecto y las bases de datos. También intervino en las siguientes correcciones previas al registro de cuentas.
+
+| Problema observado | Trabajo realizado con Codex |
+| --- | --- |
+| Configuración sensible escrita en el código | Lectura de variables de entorno y pruebas de configuración en `config/` (`1c19fe7`). |
+| Datos de compradores en la base antigua | Preparación de `desarrollo.sqlite3` con el catálogo y sus imágenes, sin copiar información de compradores (`5f99f63`). |
+| Una categoría o cantidad mal escrita podía provocar un error del servidor | Validación del filtro y del formulario de pedido en `views.py` y `forms.py` (`a5027a9`, `b7bc4fd`). |
+| Si fallaba el registro del pedido, el stock quedaba descontado | Actualización condicional y transacción en `services.py` (`e8d8614`). |
+| El comprobante mostraba el número interno del registro | Uso del código generado por el modelo en la plantilla (`27e0802`). |
+
+Codex añadió pruebas en `Juegomania/tests.py` y `config/test_settings.py`. Se ejecutaron 15 pruebas sin fallos. En un ensayo separado con una copia de SQLite, dos compras simultáneas de la última unidad produjeron un pedido confirmado y otro rechazado. El stock terminó en cero.
+
+La [auditoría inicial](docs/AUDITORIA_INICIAL.md) recoge la revisión de las migraciones, las imágenes, las cuentas y los permisos de Bodega. La comprobación de JWT se hizo en memoria, con un usuario temporal. La API del proyecto sigue pendiente.
+
+El estudiante aún debe revisar el código, comprobar los permisos en el panel y practicar la explicación del control de stock y del tratamiento de los datos anteriores.
+
+### 12 de diciembre de 2026 · Etapa 1 · Cuentas y sesiones
+
+Se utilizó OpenAI Codex para implementar y probar el registro (`ace71af`) y las sesiones del sitio (`02f60ed`). El [plan de diez etapas](docs/ETAPAS.md) incluye una comprobación manual de estas pantallas.
+
+- **Registro.** `RegistroForm` extiende `UserCreationForm` y admite únicamente los datos de la cuenta. Django valida las contraseñas y guarda su hash. La vista inicia sesión tras el alta para evitar pedir otra vez la contraseña.
+- **Correo único.** El registro y la edición desde el panel normalizan el correo. La migración `0002_correo_unico` comprueba los registros anteriores antes de crear un índice único sobre el correo sin espacios exteriores y en minúsculas. Se admiten cuentas antiguas sin correo. Si otra solicitud toma el correo entre la validación y el guardado, el formulario muestra el conflicto.
+- **Sesiones.** Se usaron `LoginView` y `LogoutView` de Django. El cierre exige POST con CSRF. Se comprueba el destino de retorno y se descarta la referencia a un comprobante anónimo al entrar en una cuenta.
+- **Pruebas.** Codex añadió 12 pruebas de registro y 8 de sesiones. Pasaron las 35 pruebas del proyecto. En copias de las tres bases se aplicó y revirtió la migración sin perder datos. En otra copia, dos altas simultáneas con el mismo correo produjeron una cuenta y un error de campo.
+- **Navegación.** Se verificó el flujo en Edge con una base temporal. Se revisaron las pantallas a 360 y 1366 píxeles de ancho. Se añadió un icono de dado para corregir una petición de icono que respondía 404.
+
+Queda pendiente que el estudiante practique la comprobación manual y explique por qué el formulario y la base de datos validan el correo.

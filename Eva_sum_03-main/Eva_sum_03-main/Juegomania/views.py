@@ -1,10 +1,63 @@
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.views import LoginView
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
+from django.http import HttpResponseRedirect
 from django.shortcuts import render, get_object_or_404, redirect
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods
 
-from .forms import PedidoForm
+from .forms import InicioSesionForm, PedidoForm, RegistroForm
 from .models import Juego, Categoria, Pedido
 from .services import crear_pedido
+
+
+class InicioSesionView(LoginView):
+    template_name = "Juegomania/login.html"
+    authentication_form = InicioSesionForm
+    redirect_authenticated_user = True
+
+    def get_redirect_url(self):
+        destino = super().get_redirect_url()
+        return "" if destino == self.request.path else destino
+
+    def form_valid(self, form):
+        # La sesión anónima puede conservar un comprobante previo al inicio de sesión.
+        self.request.session.pop("ultimo_pedido_id", None)
+        return super().form_valid(form)
+
+
+@sensitive_post_parameters("password1", "password2")
+@require_http_methods(["GET", "POST"])
+def registro_view(request):
+    if request.user.is_authenticated:
+        return redirect("catalogo")
+
+    destino = request.POST.get("next", request.GET.get("next", ""))
+    if not url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        destino = ""
+
+    formulario = RegistroForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            with transaction.atomic():
+                usuario = formulario.save()
+        except IntegrityError:
+            # Otra solicitud pudo registrar el correo o el usuario después de validar.
+            formulario = RegistroForm(request.POST)
+            if formulario.is_valid() or not {"username", "email"}.intersection(formulario.errors):
+                raise
+        else:
+            request.session.pop("ultimo_pedido_id", None)
+            login(request, usuario)
+            messages.success(request, "Tu cuenta se creó correctamente. Ya iniciaste sesión.")
+            return HttpResponseRedirect(destino) if destino else redirect("catalogo")
+
+    return render(request, "Juegomania/registro.html", {"form": formulario, "next": destino})
 
 
 def formatear_clp(valor):

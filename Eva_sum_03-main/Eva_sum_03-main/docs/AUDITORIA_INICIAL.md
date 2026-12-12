@@ -1,65 +1,66 @@
-# Cafetería Fiores · Auditoría inicial
+# Juegomania · Auditoría del Taller Final TI3041
 
-**Etapa 0 · 12 de diciembre de 2026 · TI3041, Evaluación Sumativa N.º 4**
+**Etapa 0 · 12 de diciembre de 2026 · Sección D-FB50-N4-P13-C2**
 
-Esta revisión describe la versión de Juego Manía recibida antes de transformar la aplicación. Los resultados corresponden al commit `fcca847`.
+El taller continúa la [Sumativa 3 de Alvrz1704](https://github.com/Alvrz1704/Eva_sum_03) en el mismo proyecto Django. La revisión cubre el estado de `taller-juegos` en `27e0802`, antes de añadir el registro de cuentas.
 
-## Historial y datos que deben protegerse
+## Base de trabajo
 
-La carpeta que contenía `manage.py` llegó sin `.git`. Se compararon los nombres y el contenido de los 39 archivos locales con [la versión original de Alvrz1704/Eva_sum_03](https://github.com/Alvrz1704/Eva_sum_03/tree/fcca84799522712f3eaaa040994570db687846a1). Todos coincidieron byte por byte. Se recuperaron los 11 commits originales sin reemplazar archivos. La rama local `main` conserva la base y `fiores` es la rama de trabajo. No se configuraron remotos.
+- La rama `main` conserva los 11 commits originales hasta `fcca847`. La rama de trabajo desciende de esa versión. Se conservaron las fechas y autorías.
+- Las seis correcciones de la tienda ya están en el historial. Incluyen configuración por entorno (`1c19fe7`), catálogo de desarrollo (`5f99f63`), filtros HTML (`a5027a9`), formulario (`b7bc4fd`), transacción de stock (`e8d8614`) y código del comprobante (`27e0802`).
+- El material de la otra evaluación se separó de la entrega. La rama anterior conserva sus documentos originales y la edición local del estudiante se respaldó fuera del árbol de Git.
+- Al auditar no había remotos configurados. No se realizó ninguna publicación. El historial local del taller comienza el 12 de diciembre. No acredita un primer envío el 30 de noviembre.
 
-**No publicar esta rama con su historial completo.** El historial contiene una clave de Django y varias versiones de `db.sqlite3`. Un commit posterior que deje de rastrear la base y quite la clave no las elimina de los commits anteriores. Para compartir el trabajo sin redistribuir esos datos, se pueden exportar únicamente los cambios revisados de Fiores sobre una base saneada. El historial original se conserva localmente.
+**Precaución al publicar.** El historial de la Sumativa 3 contiene una clave expuesta y versiones antiguas de la base con datos de contacto. La clave debe rotarse donde se haya usado. Retirarla de la versión actual no borra las anteriores. Evitar transferir ese historial a otro destino público. Si el repositorio autorizado de la Sumativa 3 ya contiene esa historia y está configurado como `origin`, el comando para enviar la rama del taller es `git push -u origin taller-juegos`.
 
-| Hallazgo | Evidencia en la versión inicial | Acción pendiente |
-| --- | --- | --- |
-| Clave expuesta | `config/settings.py` contiene una clave literal, `DEBUG=True` y `ALLOWED_HOSTS=[]`. | Generar una clave nueva por entorno, retirar la anterior y rotarla donde se haya usado. |
-| Base rastreada por Git | SQLite contiene 5 categorías, 15 juegos, 5 pedidos con datos de contacto, 2 usuarios y 1 sesión. | Conservar el archivo local, retirarlo del índice y aislar los datos antiguos de la demostración. |
-| Exclusiones insuficientes | `.gitignore` solo cubre `venv` y `__pycache__`. No se encontró ningún `.env` versionado. | Excluir secretos locales, bases, entornos y archivos generados. Conservar los ejemplos sin credenciales. |
+## Aplicación comprobada
 
-La revisión de SQLite utilizó solo lectura y consultas agregadas. `PRAGMA quick_check` devolvió `ok`. El SHA-256 del archivo coincidió antes y después de las comprobaciones.
-
-## Aplicación recibida
-
-| Área | Implementación comprobada |
+| Área | Estado al inicio |
 | --- | --- |
-| Proyecto | `manage.py` inicia `config`, con ASGI, WSGI, SQLite y la aplicación `Juegomania`. Ya usa `es-cl`, `America/Santiago` y `USE_TZ=True`. |
-| Modelos | `Juegomania/models.py` y `Juegomania/migrations/0001_initial.py` definen `Categoria` con nombre único, `Juego` con precio entero y stock, y `Pedido` con un juego, cantidad y datos de contacto. Las dos claves foráneas usan `CASCADE`. |
-| Catálogo | `catalogo_view` en `/` filtra juegos disponibles por nombre y categoría. `formatear_clp` presenta los precios en pesos chilenos. |
-| Compra | `detalle_juego_view` en `/juego/<int:juego_id>/` admite de 1 a 5 unidades. Guarda el stock antes de crear el pedido, sin transacción ni bloqueo de filas. |
-| Comprobante | `comprobante_view` en `/comprobante/` busca el último pedido por sesión y usa el precio actual. La plantilla muestra el ID, aunque el modelo genera un código propio. |
-| Administración | `config/urls.py` expone `/admin/`. `Juegomania/admin.py` registra los tres modelos con listados y búsqueda. |
-| Interfaz | Cuatro plantillas en `Juegomania/templates/Juegomania/`, Bootstrap y Font Awesome por CDN, 16 imágenes en `media/juegos/`. No hay carpeta propia de estáticos, API, aplicación React ni `package.json`. |
-| Documentación y pruebas | `USO_IA.md` conserva la declaración original. No se encontró README ni licencia en la copia. `Juegomania/tests.py` carece de casos de prueba. |
+| Django | `manage.py`, proyecto `config`, aplicación `Juegomania`, idioma `es-cl` y zona `America/Santiago`. |
+| Datos | `Categoria`, `Juego`, `Pedido` y `0001_initial` coinciden con la Sumativa 3. Cada pedido corresponde a un juego. Aún no tiene relación con una cuenta ni precio histórico. |
+| Catálogo | `/` permite combinar `q` y `categoria`. Muestra 14 juegos disponibles, incluido uno agotado. El juego oculto devuelve 404 en `/juego/<id>/`. |
+| Compra | `PedidoForm` solicita nombre, correo, teléfono y cantidad. `crear_pedido` comprueba el límite de 1 a 5 y actualiza el stock con una condición y una expresión `F` dentro de `transaction.atomic`. Todavía se puede comprar sin sesión. |
+| Comprobante | `/comprobante/` usa el último pedido de la sesión. Muestra el código y formatea el total en CLP con el precio vigente. Faltan la comprobación de propiedad y el historial por cuenta. |
+| Interfaz y panel | Cuatro plantillas HTML con Bootstrap y Font Awesome. Los tres modelos están registrados en `/admin/`. Django sirve los archivos de `media/juegos/` en desarrollo. La entrega de imágenes con HTTPS queda pendiente. |
+| Acceso y API | El sitio aún no ofrece registro, inicio de sesión de clientes ni rutas REST. La prueba de bibliotecas se realizó fuera de la configuración de la aplicación. |
 
-Además, el formulario usa CSRF, pero la vista convierte la cantidad a entero sin manejar una entrada inválida. El filtro de categoría tampoco valida el identificador. La plantilla de detalle consulta `juego.descripcion`, campo que el modelo no define.
+## Bases SQLite
 
-## Verificaciones realizadas
+Se consultaron las tres bases en modo de solo lectura. Los registros de categorías y juegos coinciden, incluidos precios, stock, disponibilidad e imágenes. Las tres superaron las comprobaciones de integridad y de claves foráneas.
 
-Se usaron entornos virtuales temporales fuera del repositorio. Las pruebas de escritura se ejecutaron con SQLite en memoria, datos sintéticos y una clave efímera. La evaluación de la configuración de despliegue se hizo sobre los ajustes originales.
+| Archivo | Uso | Categorías | Juegos | Usuarios | Pedidos |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `db.sqlite3` | Original local reservado, fuera del índice actual | 5 | 15 | 2 | 5 |
+| `desarrollo.sqlite3` | Base de desarrollo incluida en Git | 5 | 15 | 0 | 0 |
+| `local.sqlite3` | Copia de trabajo seleccionada por `SQLITE_PATH` en este equipo | 5 | 15 | 0 | 0 |
+
+La base compartida se creó con migraciones y una copia exclusiva del catálogo. No contiene usuarios, sesiones, registros administrativos ni datos de compradores. Para trabajar en otra máquina, copiar `desarrollo.sqlite3` a `local.sqlite3` si esta última no existe y definir `SQLITE_PATH=local.sqlite3` en el archivo local `.env`. Así los pedidos y registros de uso diario quedan fuera de Git.
+
+Los cinco pedidos originales contienen datos de contacto. Ningún correo de esos pedidos coincide con los de las cuentas existentes tras normalizarlos. No se deben asignar automáticamente a clientes de demostración. La base original permanece intacta.
+
+## Cuentas y permisos
+
+| Cuenta exigida | Personal | Superusuario | Grupo | Situación al inicio |
+| --- | --- | --- | --- | --- |
+| `admin` | Sí | Sí | Ninguno | Solo en la base original |
+| `bodega` | Sí | No | Bodega | Solo en la base original |
+| `cliente1` | No | No | Ninguno | Pendiente, requiere al menos dos pedidos propios |
+| `cliente2` | No | No | Ninguno | Pendiente, requiere al menos dos pedidos propios |
+
+El grupo `Bodega` original tiene los permisos `view_juego`, `change_juego`, `view_pedido` y `change_pedido`. No tiene permisos de alta ni de eliminación. La cuenta `bodega` no tiene permisos directos. No se comprobaron ni cambiaron contraseñas. La creación de las cuatro cuentas sintéticas corresponde a la etapa 15. La credencial compartida de evaluación supone un riesgo si se publica un superusuario accesible desde internet.
+
+El modelo estándar de Django no exige correo único. Antes de habilitar el registro habrá que verificar el correo sin distinguir mayúsculas y resolver cómo impedir duplicados en registros simultáneos.
+
+## Evidencia de verificación
 
 | Comprobación | Resultado |
 | --- | --- |
-| Git | `git fsck --full --no-dangling` sin errores. El árbol de trabajo estaba limpio tras recuperar el historial. |
-| Dependencias originales | `pip install -r requirements.txt` y `pip check` correctos en Python 3.13.7. |
-| Django 6.1.3 | `check` sin incidencias. `makemigrations --check --dry-run` sin cambios. |
-| Migraciones | Se aplicaron las 19 migraciones en memoria. En la base recibida, `showmigrations` confirmó `Juegomania.0001_initial` y `migrate --plan` indicó que no había operaciones pendientes. |
-| Pruebas existentes | El comando `test` descubrió 0 pruebas. Las comprobaciones siguientes fueron ensayos de auditoría, fuera de la suite. |
-| Navegación y compra | Catálogo y detalle devolvieron 200. Sin pedido, el comprobante redirigió al catálogo. Se rechazaron 6 unidades. Una compra de 2 dejó 6 de las 8 unidades iniciales. |
-| Precio histórico | Al subir el precio unitario de $1.500 a $2.000, el mismo comprobante pasó de $3.000 a $4.000. |
-| Fallo de escritura | Se simuló un `IntegrityError` en `Pedido.objects.create` durante una segunda compra de 2 unidades. El stock pasó de 6 a 4 y siguió existiendo un solo pedido. No se comprobó concurrencia en PostgreSQL. |
-| Despliegue | `check --deploy` falló con `mail.E001` por el backend de correo de consola. Hubo 7 advertencias sobre HSTS, HTTPS, clave, cookies de sesión y CSRF, depuración y hosts permitidos. |
+| Entorno | Python 3.13.7, Django 5.2.20 y Pillow 13.0.0 en el entorno del proyecto. `pip check` sin conflictos. |
+| Migraciones | 19 aplicadas. `migrate --plan` sin operaciones y `makemigrations --check --dry-run` sin cambios. |
+| Django | `manage.py check` sin incidencias. `manage.py test` ejecutó 15 pruebas sin fallos. |
+| Navegación local | Catálogo público, 14 detalles visibles, 1 detalle oculto con 404, redirección al abrir un comprobante sin pedido y acceso a la pantalla de administración verificados con el cliente de Django. |
+| Portadas | Las 16 imágenes versionadas se pudieron abrir y coinciden con el original. Las 15 rutas usadas por los juegos respondieron 200 en desarrollo. |
+| Compatibilidad | En un entorno aislado con los mismos requisitos, DRF 3.18.3, SimpleJWT 5.5.1 y PyJWT 2.15.1 superaron `pip check`. Se creó un usuario temporal en memoria y se validó su token mediante la cabecera de autorización. Esto no verifica endpoints del proyecto. |
 
-## Versiones y decisiones para las siguientes etapas
-
-El equipo tenía Git 2.51.2, Python 3.13.7, Django global 5.2.5, Node.js 24.17.0 y npm 11.13.0. No se encontró `psql` en el PATH. El archivo `requirements.txt` está en UTF-16 LE y fija Django 6.1.3, asgiref 3.13.0, Pillow 13.0.0, sqlparse 0.6.1 y tzdata 2026.6.
-
-Se probaron DRF 3.18.3, SimpleJWT 5.5.1 y PyJWT 2.15.1 con dos versiones de Django. En ambas, `pip check` fue satisfactorio y se pudo generar y validar un token efímero en memoria. Esto comprueba las bibliotecas. Los endpoints de autenticación siguen pendientes.
-
-| Django | Resultado de compatibilidad |
-| --- | --- |
-| 6.1.3 original | Sin cambios de migraciones. [DRF](https://pypi.org/project/djangorestframework/) declara compatibilidad con 6.1. Los clasificadores de [SimpleJWT 5.5.1](https://pypi.org/project/djangorestframework-simplejwt/5.5.1/) llegan a Django 5.2. |
-| 5.2.20 LTS | Con los ajustes originales, tres avisos `models.W042` y una propuesta de alterar los tres identificadores. Al probar `DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"` solo en memoria, desaparecieron los avisos y los cambios propuestos. |
-
-Para la etapa 1 se recomienda [Django 5.2 LTS](https://www.djangoproject.com/download/) con `BigAutoField` explícito por su compatibilidad declarada con ambas bibliotecas y con la migración existente. Esta etapa no modificó las dependencias del proyecto.
-
-Conviene conservar la identidad de la aplicación y su migración inicial al reorganizar Django. Los datos de juegos y compradores deben permanecer separados del catálogo de la cafetería. Las pruebas futuras de pedidos deberán verificar la conservación del precio, el rollback ante fallos y la concurrencia con PostgreSQL.
+Los resultados pertenecen a la etapa inicial. El despliegue público, el resto de las funcionalidades y la revisión presencial siguen pendientes.

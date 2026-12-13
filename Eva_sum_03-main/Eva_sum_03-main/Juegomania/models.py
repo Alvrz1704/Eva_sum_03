@@ -1,6 +1,9 @@
-from django.db import models
 import uuid
-# Create your models here.
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+
 
 class Categoria(models.Model):
     nombre = models.CharField(max_length=100, unique=True, verbose_name="Nombre de Categoría")
@@ -23,16 +26,32 @@ class Juego(models.Model):
 
 class Pedido(models.Model):
     codigo = models.CharField(max_length=36, unique=True, editable=False, verbose_name="Código de Pedido")
-    juego = models.ForeignKey(Juego, on_delete=models.CASCADE, verbose_name="Juego")
+    juego = models.ForeignKey(Juego, on_delete=models.PROTECT, verbose_name="Juego")
+    # Los pedidos anteriores a la migración 0003 carecen de cuenta y precio histórico.
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pedidos",
+        null=True, editable=False, verbose_name="Cuenta",
+    )
+    precio_unitario = models.PositiveIntegerField(
+        null=True, editable=False, verbose_name="Precio unitario (CLP)"
+    )
     nombre_cliente = models.CharField(max_length=150, verbose_name="Nombre de quien pide")
     correo = models.EmailField(verbose_name="Correo Electrónico")
     telefono = models.CharField(max_length=20, verbose_name="Teléfono")
     cantidad = models.PositiveIntegerField(verbose_name="Cantidad de Unidades")
     fecha_pedido = models.DateTimeField(auto_now_add=True, verbose_name="Fecha y Hora")
 
+    @property
+    def total(self):
+        if self.precio_unitario is None:
+            return None
+        return self.precio_unitario * self.cantidad
+
     def save(self, *args, **kwargs):
+        if self._state.adding and (self.usuario_id is None or self.precio_unitario is None):
+            raise ValidationError("Cada pedido nuevo requiere una cuenta y el precio de compra.")
         if not self.codigo:
-            self.codigo = str(uuid.uuid4()).upper()[:8]
+            self.codigo = uuid.uuid4().hex.upper()
         super().save(*args, **kwargs)
 
     def __str__(self):

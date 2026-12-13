@@ -35,3 +35,13 @@ Se utilizó OpenAI Codex para implementar y probar el registro (`ace71af`) y las
 - **Navegación.** Se verificó el flujo en Edge con una base temporal. Se revisaron las pantallas a 360 y 1366 píxeles de ancho. Se añadió un icono de dado para corregir una petición de icono que respondía 404.
 
 Queda pendiente que el estudiante practique la comprobación manual y explique por qué el formulario y la base de datos validan el correo.
+
+### 12 de diciembre de 2026 · Etapa 2 · Pedidos e integración
+
+OpenAI Codex comparó ambas copias de Django en `main` con el historial local, integró el commit remoto `71169e8` en `84ff544` y añadió la prueba de estructura. El código activo queda en la raíz de Git. La [guía de despliegue](docs/DESPLIEGUE.md) distingue el estado del repositorio y la verificación pendiente del servicio público.
+
+- En `2743676` se incorporaron el titular, el precio unitario y el cálculo del total. Se ensayó la migración y su reversión sobre copias de las tres bases. Los cinco pedidos históricos permanecen sin usuario y sin precio acreditados. La base de desarrollo compartida solo contiene el catálogo y los datos internos de Django.
+- En `8e61c66` se restringió la compra a cuentas autenticadas. El detalle es público y el ingreso permite regresar al juego. El comprobante se consulta por titular y pedido.
+- En `db55d33` se consolidaron las validaciones y la actualización de stock con una condición dentro de la transacción. Si falla la inserción, el descuento se revierte. La [prueba de concurrencia](pruebas/stock_concurrente.py) usa un archivo SQLite temporal y dos sesiones.
+
+Pasaron 49 pruebas de Django y diez rondas de compras simultáneas. Se revisó el flujo local en Edge a 360 y 1366 píxeles, desde el registro hasta el comprobante y el cierre de sesión. Queda pendiente contrastar el directorio y el commit activos en el hosting con el sitio público.

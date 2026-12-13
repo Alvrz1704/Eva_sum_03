@@ -34,3 +34,11 @@ class PedidoAdmin(admin.ModelAdmin):
     list_display = ('codigo', 'juego', 'nombre_cliente', 'cantidad', 'fecha_pedido')
     list_filter = ('juego',)
     search_fields = ('nombre_cliente', 'correo', 'codigo')
+    readonly_fields = (
+        "codigo", "usuario", "juego", "precio_unitario", "cantidad",
+        "nombre_cliente", "correo", "fecha_pedido",
+    )
+
+    def has_add_permission(self, request):
+        # Toda venta debe descontar stock mediante crear_pedido.
+        return False

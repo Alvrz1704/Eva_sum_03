@@ -1,9 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.debug import sensitive_post_parameters
@@ -11,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from .forms import InicioSesionForm, PedidoForm, RegistroForm
 from .models import Juego, Categoria, Pedido
-from .services import crear_pedido
+from .services import crear_pedido, juego_id_valido
 
 
 class InicioSesionView(LoginView):
@@ -93,30 +94,36 @@ def catalogo_view(request):
     return render(request, 'Juegomania/catalogo.html', context)
 
 
+@require_http_methods(["GET", "HEAD", "POST"])
 def detalle_juego_view(request, juego_id):
-    """Muestra el detalle solo si está disponible, de lo contrario lanza 404."""
+    """El detalle es público. Solo una cuenta autenticada puede comprar."""
+    if request.method == "POST" and not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    if not juego_id_valido(juego_id):
+        raise Http404
+
     juego = get_object_or_404(Juego, id=juego_id, disponible=True)
     juego.precio_clp = formatear_clp(juego.precio)
     formulario = PedidoForm(request.POST if request.method == 'POST' else None, stock=juego.stock)
     error_mensaje = None
     estado_http = 200
 
-    if request.method == 'POST':
-        if juego.stock <= 0:
-            error_mensaje = "Este juego está agotado y no permite realizar pedidos."
-        elif formulario.is_valid():
-            try:
-                pedido = crear_pedido(juego_id=juego.pk, **formulario.cleaned_data)
-            except ValidationError as error:
-                error_mensaje = error.messages[0]
-                juego = get_object_or_404(Juego, pk=juego_id, disponible=True)
-                juego.precio_clp = formatear_clp(juego.precio)
-            except IntegrityError:
-                error_mensaje = "No se pudo guardar el pedido. Intenta de nuevo."
-                estado_http = 409
-            else:
-                request.session['ultimo_pedido_id'] = pedido.id
-                return redirect('comprobante')
+    if request.method == 'POST' and formulario.is_valid():
+        try:
+            pedido = crear_pedido(
+                usuario=request.user, juego_id=juego.pk, **formulario.cleaned_data
+            )
+        except ValidationError as error:
+            error_mensaje = error.messages[0]
+            juego = get_object_or_404(Juego, pk=juego_id, disponible=True)
+            juego.precio_clp = formatear_clp(juego.precio)
+            formulario = PedidoForm(request.POST, stock=juego.stock)
+        except IntegrityError:
+            error_mensaje = "No se pudo guardar el pedido. Intenta de nuevo."
+            estado_http = 409
+        else:
+            request.session['ultimo_pedido_id'] = pedido.id
+            return redirect('comprobante')
 
     context = {
         'juego': juego,
@@ -126,14 +133,16 @@ def detalle_juego_view(request, juego_id):
     return render(request, 'Juegomania/detalle_juego.html', context, status=estado_http)
 
 
+@login_required
 def comprobante_view(request):
     pedido_id = request.session.get('ultimo_pedido_id')
     if not pedido_id:
         return redirect('catalogo')
-    
-    pedido = get_object_or_404(Pedido, id=pedido_id)
-    total = pedido.juego.precio * pedido.cantidad
-    total_clp = formatear_clp(total)
+
+    pedido = get_object_or_404(
+        Pedido.objects.select_related("juego"), id=pedido_id, usuario=request.user
+    )
+    total_clp = formatear_clp(pedido.total) if pedido.total is not None else "Sin precio registrado"
 
     context = {
         'pedido': pedido,

@@ -3,6 +3,9 @@ from django.contrib.auth.forms import AuthenticationForm, UserChangeForm, UserCr
 from django.contrib.auth.models import User
 from django.db.models.functions import Lower, Trim
 
+from .models import Pedido
+from .services import MAX_UNIDADES, validar_cantidad
+
 
 def validar_correo(correo, usuario_id=None):
     correo = correo.strip().lower()
@@ -52,21 +55,27 @@ class InicioSesionForm(AuthenticationForm):
         self.fields["password"].widget.attrs["class"] = "form-control"
 
 
+class CantidadField(forms.IntegerField):
+    def to_python(self, value):
+        # IntegerField acepta decimales como "2.0" si la fracción es cero.
+        if isinstance(value, str) and value.strip() and not value.strip().isdecimal():
+            raise forms.ValidationError(self.error_messages["invalid"], code="invalid")
+        return super().to_python(value)
+
+
 class PedidoForm(forms.Form):
-    nombre = forms.CharField(label="Nombre del cliente", max_length=150)
-    correo = forms.EmailField(label="Correo electrónico")
-    telefono = forms.CharField(label="Teléfono", max_length=20)
-    cantidad = forms.IntegerField(
-        label="Cantidad (máximo 5)",
-        min_value=1,
-        max_value=5,
+    telefono = Pedido._meta.get_field("telefono").formfield(
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"})
+    )
+    cantidad = CantidadField(
+        label=f"Cantidad (máximo {MAX_UNIDADES})",
+        validators=[validar_cantidad],
         initial=1,
-        error_messages={"invalid": "Ingresa una cantidad entera entre 1 y 5."},
+        error_messages={"invalid": f"Ingresa una cantidad entera entre 1 y {MAX_UNIDADES}."},
     )
 
     def __init__(self, *args, stock, **kwargs):
         super().__init__(*args, **kwargs)
         for campo in self.fields.values():
             campo.widget.attrs["class"] = "form-control"
-        self.fields["telefono"].widget.attrs["type"] = "tel"
-        self.fields["cantidad"].widget.attrs["max"] = min(5, stock)
+        self.fields["cantidad"].widget.attrs.update({"min": 1, "max": min(MAX_UNIDADES, stock)})

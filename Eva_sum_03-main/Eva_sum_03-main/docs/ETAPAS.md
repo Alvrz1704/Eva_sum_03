@@ -30,4 +30,27 @@ Desde la carpeta que contiene `manage.py`, con el entorno de desarrollo configur
 3. Cerrar sesión. Intentar crear otra cuenta con un nombre de usuario diferente y el mismo correo en mayúsculas. El formulario debe indicar el conflicto debajo del correo.
 4. Iniciar sesión desde el detalle de un juego con la primera cuenta. Al volver, el menú debe mostrar el nombre y la opción de salir. El enlace de administración solo aparece para el personal.
 
-La compra con cuenta y la comprobación de propiedad de los pedidos se incorporan en las etapas 2 y 3.
+## Cómo comprobar la etapa 2
+
+Desde la raíz de Git y con el entorno local configurado, ejecutar en PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py test
+.\.venv\Scripts\python.exe -m pruebas.stock_concurrente
+```
+
+La última prueba prepara un archivo SQLite temporal y dos sesiones independientes. En cada una de las diez rondas se ofrece una unidad, se envían dos solicitudes al mismo tiempo y se comprueba que exista una sola venta y queden cero unidades.
+
+1. Visitar un juego con unidades disponibles sin iniciar sesión. Elegir **Inicia sesión para pedir** y comprobar que se vuelve al juego después del ingreso.
+2. Revisar el nombre de la cuenta. Introducir solo teléfono y cantidad. El límite es de cinco unidades por pedido, sujeto al stock disponible.
+3. Confirmar y comprobar que se muestra el código de pedido y el total en CLP. Cambiar el precio del juego en el administrador con otra sesión y recargar el comprobante. El importe debe permanecer igual.
+4. Salir y abrir `/comprobante/`. El sitio debe pedir el ingreso. Una segunda cuenta no debe ver el comprobante de la primera.
+
+### Datos anteriores
+
+La migración `0003_cuenta_y_precio_pedido` deja en `NULL` el usuario y el precio unitario de los pedidos previos. La base original carece de esa información. Atribuir compras por coincidencia de correo podría exponer datos ajenos. El importe histórico queda desconocido y esos pedidos permanecen fuera de las cuentas públicas.
+
+Los pedidos nuevos guardan el titular, el nombre, el correo y el precio de compra. El total se calcula en el servidor a partir de ese precio. Antes de migrar un servidor, guardar una copia de su base. Revertir a `0002` descarta las columnas nuevas.
+
+Consultar la [guía de despliegue](DESPLIEGUE.md) para revisar la estructura del repositorio y comprobar qué versión se publica.

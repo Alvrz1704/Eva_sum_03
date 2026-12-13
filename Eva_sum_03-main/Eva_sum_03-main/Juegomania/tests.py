@@ -1,7 +1,11 @@
+import secrets
 from unittest.mock import patch
 
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
-from django.test import TestCase
+from django.db.models.deletion import ProtectedError
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import Categoria, Juego, Pedido
@@ -45,15 +49,107 @@ class PedidoTests(TestCase):
             stock=5,
         )
         cls.url = reverse("detalle_juego", args=[cls.juego.pk])
-        cls.datos = {
-            "nombre": "Cliente de prueba",
-            "correo": "cliente@example.org",
-            "telefono": "000000000",
-            "cantidad": "1",
+        cls.usuario = User.objects.create_user(
+            username="luz", first_name="Luz", email="cliente@example.org"
+        )
+        cls.datos = {"telefono": "000000000", "cantidad": "1"}
+
+    def setUp(self):
+        self.client.force_login(self.usuario)
+
+    def test_detalle_publico_invita_a_ingresar_solo_si_hay_stock(self):
+        visitante = Client()
+        respuesta = visitante.get(self.url)
+        self.assertContains(respuesta, self.juego.nombre)
+        self.assertContains(respuesta, "Inicia sesión para pedir")
+        self.assertNotContains(respuesta, 'name="telefono"')
+        Juego.objects.update(stock=0)
+        agotado = visitante.get(self.url)
+        self.assertContains(agotado, "Producto Agotado")
+        self.assertNotContains(agotado, "Inicia sesión para pedir")
+
+    def test_post_anonimo_requiere_ingreso_y_regresa_al_juego_sin_comprar(self):
+        clave = secrets.token_urlsafe()
+        self.usuario.set_password(clave)
+        self.usuario.save()
+        visitante = Client()
+        detalle = self.url + "?origen=catalogo"
+        respuesta = visitante.post(detalle, self.datos, follow=True)
+        self.assertTemplateUsed(respuesta, "Juegomania/login.html")
+        self.assertEqual(respuesta.context["next"], detalle)
+        regreso = visitante.post(reverse("login"), {
+            "username": self.usuario.username, "password": clave, "next": detalle,
+        })
+        self.assertRedirects(regreso, detalle)
+        self.assertFalse(Pedido.objects.exists())
+        self.juego.refresh_from_db()
+        self.assertEqual(self.juego.stock, 5)
+        self.assertRedirects(visitante.post(detalle, self.datos), reverse("comprobante"))
+        self.assertEqual(Pedido.objects.get().usuario, self.usuario)
+
+    def test_sin_token_csrf_no_se_crea_un_pedido(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(self.usuario)
+        self.assertEqual(cliente.post(self.url, self.datos).status_code, 403)
+        self.assertFalse(Pedido.objects.exists())
+
+    def test_comprobante_solo_para_el_titular_aunque_se_cambie_el_id_de_sesion(self):
+        self.client.post(self.url, self.datos)
+        url = reverse("comprobante")
+        otro = Client()
+        self.assertRedirects(otro.get(url), f"{reverse('login')}?next={url}")
+        otro.force_login(User.objects.create_user(username="otro"))
+        self.assertRedirects(otro.get(url), reverse("catalogo"))
+        sesion = otro.session
+        sesion["ultimo_pedido_id"] = Pedido.objects.get().pk
+        sesion.save()
+        self.assertEqual(otro.get(url).status_code, 404)
+
+    def test_solo_pide_telefono_y_cantidad_e_ignora_campos_ajenos(self):
+        detalle = self.client.get(self.url)
+        self.assertEqual(list(detalle.context["formulario"].fields), ["telefono", "cantidad"])
+        otro = User.objects.create_user(username="otra_cuenta")
+        datos = self.datos | {
+            "usuario": otro.pk, "usuario_id": otro.pk, "juego_id": 999,
+            "nombre": "Otro", "nombre_cliente": "Otro", "correo": "otro@example.org",
+            "precio_unitario": 1, "total": 1, "codigo": "INVENTADO",
         }
+        self.assertRedirects(self.client.post(self.url, datos), reverse("comprobante"))
+        pedido = Pedido.objects.get()
+        self.assertEqual(pedido.usuario, self.usuario)
+        self.assertEqual(pedido.nombre_cliente, self.usuario.first_name)
+        self.assertEqual(pedido.correo, self.usuario.email)
+        self.assertEqual(pedido.juego, self.juego)
+        self.assertEqual(pedido.precio_unitario, 15000)
+        self.assertNotEqual(pedido.codigo, datos["codigo"])
+
+    def test_el_comprobante_conserva_precio_y_contacto_originales(self):
+        self.client.post(self.url, self.datos | {"cantidad": "2"})
+        Juego.objects.update(precio=20000)
+        User.objects.update(first_name="Nuevo", email="nuevo@example.org")
+        respuesta = self.client.get(reverse("comprobante"))
+        self.assertContains(respuesta, "$30.000 CLP")
+        self.assertContains(respuesta, self.usuario.first_name)
+        self.assertContains(respuesta, self.usuario.email)
+        self.assertNotContains(respuesta, "$40.000 CLP")
+
+    def test_protege_la_cuenta_y_el_juego_de_un_pedido(self):
+        self.client.post(self.url, self.datos)
+        for registro in (self.usuario, self.juego):
+            with self.assertRaises(ProtectedError):
+                registro.delete()
+        self.assertEqual(Pedido.objects.count(), 1)
+
+    def test_los_pedidos_nuevos_requieren_cuenta_y_precio(self):
+        for cuenta, precio in ((None, 100), (self.usuario, None)):
+            with self.assertRaises(ValidationError):
+                Pedido.objects.create(
+                    juego=self.juego, usuario=cuenta, precio_unitario=precio,
+                    cantidad=1, telefono="000000000",
+                )
 
     def test_rechaza_cantidades_invalidas_sin_descontar(self):
-        for cantidad in ("", "abc", "2.5", "-1", "0", "6", None):
+        for cantidad in ("", "abc", "2.5", "2.0", "0_1", "-1", "0", "6", None):
             with self.subTest(cantidad=cantidad):
                 datos = self.datos.copy()
                 if cantidad is None:
@@ -67,11 +163,11 @@ class PedidoTests(TestCase):
         self.assertEqual(self.juego.stock, 5)
         self.assertFalse(Pedido.objects.exists())
 
-    def test_datos_de_contacto_invalidos_se_muestran_en_el_formulario(self):
-        datos = self.datos | {"nombre": "  ", "correo": "incorrecto", "telefono": ""}
-        respuesta = self.client.post(self.url, datos)
-        self.assertEqual(set(respuesta.context["formulario"].errors), {"nombre", "correo", "telefono"})
-        self.assertContains(respuesta, 'role="alert"', count=3)
+    def test_telefono_invalido_se_muestra_en_el_formulario(self):
+        for telefono in ("", "   ", "9" * 21):
+            respuesta = self.client.post(self.url, self.datos | {"telefono": telefono})
+            self.assertEqual(set(respuesta.context["formulario"].errors), {"telefono"})
+            self.assertContains(respuesta, 'role="alert"', count=1)
         self.assertFalse(Pedido.objects.exists())
 
     def test_admite_el_limite_de_cinco(self):
@@ -108,6 +204,7 @@ class PedidoTests(TestCase):
         self.assertEqual(self.juego.stock, 0)
 
     def test_rechaza_stock_insuficiente_y_juego_oculto(self):
+        self.assertEqual(self.client.get(reverse("detalle_juego", args=[2**80])).status_code, 404)
         Juego.objects.filter(pk=self.juego.pk).update(stock=1)
         respuesta = self.client.post(self.url, self.datos | {"cantidad": "2"})
         self.assertContains(respuesta, "Stock insuficiente")

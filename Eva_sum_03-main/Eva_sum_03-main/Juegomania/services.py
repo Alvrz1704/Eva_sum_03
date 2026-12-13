@@ -20,8 +20,9 @@ def validar_telefono(telefono):
     return Pedido._meta.get_field("telefono").clean(telefono.strip(), None)
 
 
-def juego_id_valido(juego_id):
-    return type(juego_id) is int and 1 <= juego_id <= 2**63 - 1
+def identificador_valido(valor):
+    """Limita los identificadores al rango positivo de BigAutoField."""
+    return type(valor) is int and 1 <= valor <= 2**63 - 1
 
 
 def _descontar_stock(juego_id, cantidad):
@@ -45,7 +46,7 @@ def crear_pedido(*, usuario, juego_id, telefono, cantidad):
         or not usuario.is_active or usuario.pk is None or usuario._state.adding
     ):
         raise ValidationError("Inicia sesión para realizar un pedido.")
-    if not juego_id_valido(juego_id):
+    if not identificador_valido(juego_id):
         raise ValidationError("Identificador de juego inválido.")
     validar_cantidad(cantidad)
     telefono = validar_telefono(telefono)

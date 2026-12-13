@@ -54,3 +54,27 @@ La migración `0003_cuenta_y_precio_pedido` deja en `NULL` el usuario y el preci
 Los pedidos nuevos guardan el titular, el nombre, el correo y el precio de compra. El total se calcula en el servidor a partir de ese precio. Antes de migrar un servidor, guardar una copia de su base. Revertir a `0002` descarta las columnas nuevas.
 
 Consultar la [guía de despliegue](DESPLIEGUE.md) para revisar la estructura del repositorio y comprobar qué versión se publica.
+
+## Cómo comprobar la etapa 3
+
+Para probar el historial y el panel con cuentas y compras temporales, ejecutar
+
+```powershell
+.\.venv\Scripts\python.exe manage.py test Juegomania.test_historial Juegomania.test_admin
+```
+
+1. Iniciar sesión, crear dos pedidos y abrir **Mis pedidos**. El más reciente debe aparecer primero. Cada tarjeta muestra la portada, el código, la fecha y hora de Chile, la cantidad y el total de la compra en CLP.
+2. Abrir el comprobante más antiguo y copiar su dirección. Al visitar `/comprobante/` se sigue viendo la última compra de esa sesión.
+3. Cerrar sesión y abrir el enlace copiado. Debe aparecer el formulario de ingreso. Al entrar con otra cuenta el enlace debe responder con un error 404. Una cuenta sin compras verá una invitación a explorar el catálogo en `/mis-pedidos/`.
+4. En `/admin/`, con los permisos correspondientes, buscar por usuario o código. Filtrar por fecha o juego y comprobar que el total use el precio guardado en el pedido.
+
+### Permisos del panel
+
+La prueba reproduce los permisos originales de Bodega en una base temporal. La preparación persistente de los usuarios y el grupo de demostración corresponde a la etapa 6.
+
+| Operación | Permiso original de Bodega | Alcance |
+| --- | --- | --- |
+| Consultar y cambiar juegos | `view_juego`, `change_juego` | Incluye imagen, precio, disponibilidad y stock. |
+| Consultar y cambiar pedidos | `view_pedido`, `change_pedido` | Permite consultar el listado general y corregir el teléfono. |
+
+El panel mantiene el titular, los datos de compra y las cantidades en modo de lectura. Las altas manuales omitirían el descuento de existencias y el borrado eliminaría el comprobante sin reponer stock. Por eso se bloquean ambas operaciones sobre pedidos, incluso para superusuarios. En la tienda, tanto el personal como los clientes ven exclusivamente sus propios pedidos.

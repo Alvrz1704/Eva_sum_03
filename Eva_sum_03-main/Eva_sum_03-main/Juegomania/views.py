@@ -7,12 +7,14 @@ from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
+from .formatos import formatear_clp
 from .forms import InicioSesionForm, PedidoForm, RegistroForm
 from .models import Juego, Categoria, Pedido
-from .services import crear_pedido, juego_id_valido
+from .services import crear_pedido, identificador_valido
 
 
 class InicioSesionView(LoginView):
@@ -61,11 +63,6 @@ def registro_view(request):
     return render(request, "Juegomania/registro.html", {"form": formulario, "next": destino})
 
 
-def formatear_clp(valor):
-    """Formatea un número entero a pesos chilenos (ej: $45.000 CLP)."""
-    return f"${valor:,.0f} CLP".replace(',', '.')
-
-
 def catalogo_view(request):
     """Permite combinar búsqueda por nombre y filtro por categoría."""
     query = request.GET.get('q', '').strip()
@@ -99,7 +96,7 @@ def detalle_juego_view(request, juego_id):
     """El detalle es público. Solo una cuenta autenticada puede comprar."""
     if request.method == "POST" and not request.user.is_authenticated:
         return redirect_to_login(request.get_full_path())
-    if not juego_id_valido(juego_id):
+    if not identificador_valido(juego_id):
         raise Http404
 
     juego = get_object_or_404(Juego, id=juego_id, disponible=True)
@@ -134,18 +131,33 @@ def detalle_juego_view(request, juego_id):
 
 
 @login_required
-def comprobante_view(request):
-    pedido_id = request.session.get('ultimo_pedido_id')
-    if not pedido_id:
-        return redirect('catalogo')
+@require_safe
+@never_cache
+def mis_pedidos_view(request):
+    pedidos = request.user.pedidos.select_related("juego").order_by("-fecha_pedido", "-pk")
+    for pedido in pedidos:
+        pedido.total_clp = formatear_clp(pedido.total)
+    return render(request, "Juegomania/mis_pedidos.html", {"pedidos": pedidos})
+
+
+@login_required
+@require_safe
+@never_cache
+def comprobante_view(request, pedido_id=None):
+    reciente = pedido_id is None
+    if reciente:
+        pedido_id = request.session.get("ultimo_pedido_id")
+        if pedido_id is None:
+            return redirect("catalogo")
+    if not identificador_valido(pedido_id):
+        raise Http404
 
     pedido = get_object_or_404(
         Pedido.objects.select_related("juego"), id=pedido_id, usuario=request.user
     )
-    total_clp = formatear_clp(pedido.total) if pedido.total is not None else "Sin precio registrado"
-
     context = {
         'pedido': pedido,
-        'total_clp': total_clp,
+        'total_clp': formatear_clp(pedido.total),
+        'reciente': reciente,
     }
     return render(request, 'Juegomania/comprobante.html', context)

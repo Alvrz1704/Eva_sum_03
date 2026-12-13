@@ -6,6 +6,8 @@ El directorio de ejecución es la raíz de Git, donde conviven `manage.py`, `req
 
 El 12 de diciembre de 2026, el commit remoto `71169e8` contenía un proyecto en la raíz y otro en `Eva_sum_03-main/Eva_sum_03-main/`. Ambos eran anteriores a las pantallas de cuentas. La integración local conserva el historial de ambas ramas y reúne el código vigente en la raíz.
 
+La subida posterior `66599fa` incorporó el registro y el ingreso únicamente a la copia anidada. Los 23 archivos se cotejaron con la etapa 1. El código, el catálogo y las capturas ya existían. La base local incluida solo difería en las fechas de aplicación de las migraciones. La integración conserva esa subida en el historial, con la aplicación vigente en la raíz y las capturas y la base privada fuera del árbol de trabajo compartido. El paquete incremental de la etapa 2 es anterior a esa subida. Usar la rama integrada más reciente.
+
 ## Cómo actualizar la rama del taller
 
 Usar Git desde la carpeta que contiene `.git` y `manage.py`. Subir una carpeta descomprimida con el botón de carga de archivos puede crear otra copia del proyecto. En el equipo de trabajo, verificar la rama y la estructura antes de publicar.

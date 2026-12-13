@@ -45,3 +45,15 @@ OpenAI Codex comparó ambas copias de Django en `main` con el historial local, i
 - En `db55d33` se consolidaron las validaciones y la actualización de stock con una condición dentro de la transacción. Si falla la inserción, el descuento se revierte. La [prueba de concurrencia](pruebas/stock_concurrente.py) usa un archivo SQLite temporal y dos sesiones.
 
 Pasaron 49 pruebas de Django y diez rondas de compras simultáneas. Se revisó el flujo local en Edge a 360 y 1366 píxeles, desde el registro hasta el comprobante y el cierre de sesión. Queda pendiente contrastar el directorio y el commit activos en el hosting con el sitio público.
+
+### 12 de diciembre de 2026 · Etapa 3 · Historial, comprobantes y administración
+
+OpenAI Codex revisó los 23 archivos de la subida `66599fa` y conservó su historial al integrar la rama en `6561767`. El proyecto integrado mantiene un solo `manage.py` en la raíz.
+
+- `726a29c` añadió el comprobante individual. La vista busca por pedido y usuario autenticado. Conserva la ruta de la última compra y muestra la fecha local.
+- `9bc88db` añadió **Mis pedidos** al menú y ordenó las compras de la cuenta por fecha descendente. Cada entrada lleva a su comprobante.
+- `feeac64` añadió la cuenta, el total histórico y las búsquedas al listado administrativo. Se mantuvo la corrección del teléfono y se protegió el historial frente al borrado individual o masivo.
+
+Codex preparó 17 pruebas nuevas. Pasaron las 66 pruebas del proyecto, incluida la creación de un juego con imagen desde el panel, su edición por Bodega y la compra desde el catálogo. Se usaron archivos y cuentas temporales. En Edge se revisaron el historial, la vista vacía, los comprobantes y la edición de un pedido. Al observar columnas fuera de la vista en escritorio, se ajustó la tabla y se verificó que las siete quedaran visibles a 1366 píxeles.
+
+La [guía de la etapa 3](docs/ETAPAS.md) recoge las comprobaciones que puede repetir el estudiante. La validación del sitio público sigue pendiente.

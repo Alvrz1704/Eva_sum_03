@@ -1,0 +1,12 @@
+{% extends "Juegomania/base.html" %}
+
+{% block title %}Página no encontrada · Juego Manía{% endblock %}
+
+{% block content %}
+<section class="text-center py-5">
+    <i class="fa-solid fa-dice fa-3x text-warning mb-3" aria-hidden="true"></i>
+    <h1 class="h2 fw-bold">Página no encontrada</h1>
+    <p class="text-secondary">Revisa el enlace o vuelve al catálogo para elegir un juego.</p>
+    <a class="btn btn-dark rounded-pill px-4" href="{% url 'catalogo' %}">Volver al catálogo</a>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+<div class="{{ columna|default:'col-12' }}">
+    <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% if ayuda %}
+        <div id="{{ campo.auto_id }}_helptext" class="form-text">{{ ayuda }}</div>
+    {% endif %}
+    {% if campo.errors %}
+        <div id="{{ campo.auto_id }}_error" class="text-danger small mt-1" role="alert">
+            {% for error in campo.errors %}<div>{{ error }}</div>{% endfor %}
+        </div>
+    {% endif %}
+</div>

@@ -1,0 +1,103 @@
+{% extends 'Juegomania/base.html' %}
+
+{% block title %}{{ juego.nombre }} - Juego Manía{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'catalogo' %}" class="text-decoration-none text-dark fw-semibold">
+        <i class="fa-solid fa-arrow-left me-1"></i> Volver al catálogo
+    </a>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4 p-4 p-md-5 bg-white">
+    <div class="row g-5 align-items-center">
+        <!-- Imagen del Juego -->
+        <div class="col-md-5 text-center">
+            {% if juego.imagen %}
+                <img src="{{ juego.imagen.url }}" alt="{{ juego.nombre }}" class="img-fluid rounded-4 shadow" style="max-height: 400px; object-fit: cover;">
+            {% else %}
+                <div class="bg-secondary text-white rounded-4 d-flex align-items-center justify-content-center" style="height: 350px;">
+                    <i class="fa-solid fa-image fa-4x"></i>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Datos y Formulario -->
+        <div class="col-md-7">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                <h1 class="fw-bold text-dark text-break mb-0">{{ juego.nombre }}</h1>
+                {% if juego.stock == 0 %}
+                    <span class="badge bg-danger fs-6 px-3 py-2">Agotado</span>
+                {% endif %}
+            </div>
+
+            <h3 class="text-primary fw-bold mb-3">{{ juego.precio_clp }}</h3>
+
+            <p class="mb-2 text-muted text-break">
+                <i class="fa-solid fa-tag me-1 text-dark"></i> <strong>Categoría:</strong> {{ juego.categoria.nombre }}
+            </p>
+
+            <p class="mb-3 text-secondary text-break">
+                <i class="fa-solid fa-user-group me-1" aria-hidden="true"></i> {{ juego.jugadores }} jugadores
+                <span class="mx-1" aria-hidden="true">·</span> Desde {{ juego.edad_minima }} años
+            </p>
+
+            <div class="mb-4">
+                {% if juego.stock > 0 %}
+                    <span class="badge bg-light text-dark text-wrap border px-3 py-2 fs-6">
+                        <i class="fa-solid fa-boxes-stacked me-1 text-success" aria-hidden="true"></i> Stock disponible: {{ juego.stock }} unidad{{ juego.stock|pluralize:"es" }}
+                    </span>
+                {% else %}
+                    <span class="badge bg-danger-subtle text-danger-emphasis text-wrap border border-danger px-3 py-2 fs-6">
+                        <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i> Sin unidades disponibles
+                    </span>
+                {% endif %}
+            </div>
+
+            <hr class="my-4">
+
+            {% if error_mensaje %}
+                <div class="alert alert-danger rounded-3" role="alert">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ error_mensaje }}
+                </div>
+            {% endif %}
+
+            {% if juego.stock > 0 and not user.is_authenticated %}
+                <a class="btn btn-primary w-100 py-2 rounded-pill fw-bold" href="{% url 'login' %}?next={{ request.get_full_path|urlencode:'' }}">
+                    <i class="fa-solid fa-right-to-bracket me-1" aria-hidden="true"></i> Inicia sesión para pedir
+                </a>
+                <p class="text-center mt-3 mb-0">
+                    ¿Primera vez aquí?
+                    <a href="{% url 'registro' %}?next={{ request.get_full_path|urlencode:'' }}">Crea tu cuenta</a>
+                </p>
+            {% elif juego.stock > 0 %}
+                <h2 class="h4 fw-bold mb-1">Haz tu pedido</h2>
+                <p class="text-muted text-break">A nombre de <strong>{{ user.first_name|default:user.username }}</strong></p>
+                <form method="POST">
+                    {% csrf_token %}
+                    {% for campo in formulario %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                            {{ campo }}
+                            {% if campo.errors %}
+                                <div class="text-danger" id="{{ campo.auto_id }}_error" role="alert">
+                                    {% for error in campo.errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-success w-100 py-2 rounded-pill fw-bold fs-5">
+                        <i class="fa-solid fa-check me-1"></i> Confirmar Pedido
+                    </button>
+                </form>
+            {% else %}
+                <div class="alert alert-secondary text-center py-4 rounded-4 border-0">
+                    <i class="fa-solid fa-ban fa-2x text-danger mb-2"></i>
+                    <h5 class="fw-bold text-dark">Producto Agotado</h5>
+                    <p class="mb-0 text-muted">Actualmente no contamos con stock para este juego, por lo que no es posible realizar pedidos.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

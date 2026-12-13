@@ -1,0 +1,22 @@
+#result_list .field-codigo {
+    font-family: monospace;
+    font-size: 0.75rem;
+    width: 16ch;
+    min-width: 16ch;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#result_list :is(.field-usuario, .field-cliente, .field-juego) {
+    min-width: 7ch;
+    overflow-wrap: anywhere;
+}
+
+#result_list :is(.field-total_clp, .field-fecha) {
+    min-width: 10ch;
+    font-variant-numeric: tabular-nums;
+}
+
+#result_list .field-total_clp {
+    font-weight: 600;
+}

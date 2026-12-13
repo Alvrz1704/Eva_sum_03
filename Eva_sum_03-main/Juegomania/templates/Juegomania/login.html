@@ -1,0 +1,39 @@
+{% extends 'Juegomania/base.html' %}
+
+{% block title %}Iniciar sesión - Juego Manía{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-9 col-lg-6 col-xl-5">
+        <section class="card border-0 rounded-4 shadow-sm overflow-hidden" aria-labelledby="titulo">
+            <header class="bg-dark text-white px-4 px-md-5 py-4">
+                <h1 id="titulo" class="h3 fw-bold mb-0">
+                    <i class="fa-solid fa-dice text-warning me-2" aria-hidden="true"></i>Iniciar sesión
+                </h1>
+            </header>
+            <div class="card-body p-4 p-md-5">
+                <form method="post" class="row g-3" novalidate>
+                    {% csrf_token %}
+                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                    {% if form.non_field_errors %}
+                        <div class="col-12" role="alert">
+                            {% for error in form.non_field_errors %}
+                                <div class="alert alert-danger mb-0">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% include 'Juegomania/campo_cuenta.html' with campo=form.username %}
+                    {% include 'Juegomania/campo_cuenta.html' with campo=form.password %}
+                    <div class="col-12 mt-4">
+                        <button class="btn btn-primary w-100 fw-semibold py-2" type="submit">Iniciar sesión</button>
+                    </div>
+                </form>
+                <p class="text-center mt-4 mb-0">
+                    ¿Aún no tienes cuenta?
+                    <a href="{% url 'registro' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Registrarse</a>
+                </p>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

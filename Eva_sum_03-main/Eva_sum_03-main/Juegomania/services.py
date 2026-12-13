@@ -57,7 +57,7 @@ def crear_pedido(*, usuario, juego_id, telefono, cantidad):
         cuenta = get_user_model().objects.filter(pk=usuario.pk, is_active=True).first()
         if cuenta is None:
             raise ValidationError("La cuenta ya no está activa.")
-        juego = Juego.objects.only("precio").get(pk=juego_id)
+        juego = Juego.objects.only("precio", "nombre").get(pk=juego_id)
         return Pedido.objects.create(
             juego=juego,
             usuario=cuenta,

@@ -57,3 +57,21 @@ OpenAI Codex revisó los 23 archivos de la subida `66599fa` y conservó su histo
 Codex preparó 17 pruebas nuevas. Pasaron las 66 pruebas del proyecto, incluida la creación de un juego con imagen desde el panel, su edición por Bodega y la compra desde el catálogo. Se usaron archivos y cuentas temporales. En Edge se revisaron el historial, la vista vacía, los comprobantes y la edición de un pedido. Al observar columnas fuera de la vista en escritorio, se ajustó la tabla y se verificó que las siete quedaran visibles a 1366 píxeles.
 
 La [guía de la etapa 3](docs/ETAPAS.md) recoge las comprobaciones que puede repetir el estudiante. La validación del sitio público sigue pendiente.
+
+### 12 de diciembre de 2026 · Etapas 4, 5 y 6
+
+OpenAI Codex comparó los 25 archivos de la subida `34ea9c9` con la etapa 2 ya disponible e integró el historial en `c94ba65`. Se mantuvo el proyecto único en la raíz.
+
+| Etapa | Trabajo realizado con Codex | Commits |
+| --- | --- | --- |
+| 4 | Instalación de Django REST Framework, categorías, juegos, imágenes absolutas y filtros de búsqueda combinables. | `a155da2`, `720110a`, `d8d05eb`, `bc0ddd5` |
+| 5 | Emisión y renovación JWT, pedidos privados, creación con el servicio de stock, cambios parciales por personal y restricciones de métodos. | `ea54596`, `be14a26`, `d64e222`, `2aabd56`, `fa30964` |
+| 6 | Comando de cuentas, separación de las bases, configuración HTTPS y pedidos sintéticos de demostración. | `082d0af`, `b3f5834`, `d7546d6` |
+
+Se ejecutaron 124 pruebas de Django. Las 41 de la API incluyen JWT reales, comprobaciones de propiedad, cambios exclusivos de personal y métodos prohibidos. La prueba de concurrencia de `03cca1b` repitió diez veces cada combinación de clientes web y API. Cada una de las 30 rondas dejó una venta y cero unidades disponibles.
+
+Se verificaron las cuatro cuentas de la pauta y la renovación de sus tokens en una copia temporal. El comando se ejecutó dos veces en cada base de desarrollo. La segunda ejecución conservó las cuentas, las cuatro compras y el stock. Se verificó la integridad de las bases y la existencia de las quince imágenes referenciadas. La base histórica se mantuvo intacta.
+
+La simulación de producción dejó los avisos de HSTS W005 y W021 documentados en la [guía de despliegue](docs/DESPLIEGUE.md). El dominio, el directorio de arranque y la aplicación pública siguen pendientes. Para la defensa, el estudiante puede repetir los [controles de estas etapas](docs/ETAPAS.md) y explicar la diferencia entre la sesión web y la autenticación de la API.
+
+Al terminar el bloque, Codex verificó los 22 archivos de la nueva subida `517b7eb` y conservó su historial. Coincidían con la etapa 3 ya integrada, la guía, las capturas y el paquete local de esa entrega.

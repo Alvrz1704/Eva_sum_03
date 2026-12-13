@@ -40,7 +40,7 @@ Desde la raíz de Git y con el entorno local configurado, ejecutar en PowerShell
 .\.venv\Scripts\python.exe -m pruebas.stock_concurrente
 ```
 
-La última prueba prepara un archivo SQLite temporal y dos sesiones independientes. En cada una de las diez rondas se ofrece una unidad, se envían dos solicitudes al mismo tiempo y se comprueba que exista una sola venta y queden cero unidades.
+La última prueba prepara un archivo SQLite temporal y dos clientes independientes. En cada ronda se ofrece una unidad, se envían dos solicitudes al mismo tiempo y se comprueba que exista una sola venta y queden cero unidades. Desde la etapa 5 se ejecutan diez rondas por escenario, con dos sesiones web, con sesión web y JWT y con dos JWT.
 
 1. Visitar un juego con unidades disponibles sin iniciar sesión. Elegir **Inicia sesión para pedir** y comprobar que se vuelve al juego después del ingreso.
 2. Revisar el nombre de la cuenta. Introducir solo teléfono y cantidad. El límite es de cinco unidades por pedido, sujeto al stock disponible.
@@ -78,3 +78,49 @@ La prueba reproduce los permisos originales de Bodega en una base temporal. La p
 | Consultar y cambiar pedidos | `view_pedido`, `change_pedido` | Permite consultar el listado general y corregir el teléfono. |
 
 El panel mantiene el titular, los datos de compra y las cantidades en modo de lectura. Las altas manuales omitirían el descuento de existencias y el borrado eliminaría el comprobante sin reponer stock. Por eso se bloquean ambas operaciones sobre pedidos, incluso para superusuarios. En la tienda, tanto el personal como los clientes ven exclusivamente sus propios pedidos.
+
+## Etapas 4 y 5 · Catálogo y pedidos por API
+
+La [guía de la API](API.md) describe los campos, los métodos, los permisos y los estados HTTP. Para repetir las pruebas de este bloque desde la raíz de Git
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py test Juegomania.test_api_publica Juegomania.test_jwt Juegomania.test_api_pedidos Juegomania.test_api_crear_pedido Juegomania.test_api_staff Juegomania.test_api_metodos
+.\.venv\Scripts\python.exe -m pruebas.stock_concurrente
+```
+
+El segundo cliente que intenta comprar la última unidad por la API puede recibir un 400 por juego agotado. La prueba comprueba ese mensaje, la cantidad de pedidos y el stock final de cada ronda.
+
+## Etapa 6 · Cuentas y pedidos de demostración
+
+La base `desarrollo.sqlite3` de esta etapa incluye cinco categorías, quince juegos con sus portadas, cuatro cuentas de evaluación y cuatro compras sintéticas. Hay catorce juegos visibles, uno de ellos agotado. El juego restante está oculto. Los cuatro pedidos descuentan una unidad cada uno mediante el servicio normal de compra.
+
+| Cuenta | Personal | Superusuario | Grupo | Pedidos iniciales |
+| --- | --- | --- | --- | --- |
+| admin | Sí | Sí | Ninguno | 0 |
+| bodega | Sí | No | Bodega | 0 |
+| cliente1 | No | No | Ninguno | 2 |
+| cliente2 | No | No | Ninguno | 2 |
+
+Las cuatro cuentas utilizan la contraseña de evaluación de la pauta. La base contiene los valores codificados por Django. El administrador de prueba tiene privilegios completos y su clave es compartida. Reservar estas cuentas para una evaluación aislada. Antes de exponerlas en internet, confirmar con el docente las condiciones de acceso al panel.
+
+### Repetir la preparación local
+
+En una copia nueva del repositorio, configurar el archivo privado `.env` a partir de `.env.example` con una clave local aleatoria y `SQLITE_PATH=local.sqlite3`. El catálogo y sus imágenes se distribuyen con el proyecto. Las migraciones por sí solas crean tablas vacías.
+
+```powershell
+if (-not (Test-Path -LiteralPath '.\local.sqlite3')) {
+    Copy-Item -LiteralPath '.\desarrollo.sqlite3' -Destination '.\local.sqlite3'
+}
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py seed_demo
+.\.venv\Scripts\python.exe manage.py test Juegomania.test_seed_demo
+```
+
+El comando completa los pedidos que faltan hasta llegar a dos por cliente activo. Para crear cuentas en una base de catálogo sin usuarios, definir temporalmente `DEMO_PASSWORD` con la contraseña de la pauta en el entorno privado y retirarla después. El comando comprueba la identidad y los permisos de las cuentas existentes. Si detecta un conflicto o faltan unidades con imagen, revierte la operación.
+
+- `python manage.py seed_demo` conserva las contraseñas, los pedidos previos y las cuentas desactivadas.
+- `python manage.py seed_demo --deactivate` desactiva las cuatro cuentas sin borrar pedidos.
+- `python manage.py seed_demo --reset-password` cambia expresamente las claves a la indicada mediante `DEMO_PASSWORD` y reactiva las cuentas.
+
+La [revisión de seguridad](DESPLIEGUE.md) incluye las variables del servidor y los dos avisos HSTS que dependen del dominio.

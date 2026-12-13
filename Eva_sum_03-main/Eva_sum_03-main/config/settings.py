@@ -1,7 +1,9 @@
 """Configuración de Juego Manía para desarrollo y producción."""
 
 import os
+from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import dotenv_values
@@ -17,6 +19,19 @@ def env(name, default=""):
 
 def env_list(name, default=""):
     return [item.strip() for item in env(name, default).split(",") if item.strip()]
+
+
+def origen_https_valido(valor):
+    try:
+        origen = urlsplit(valor)
+        return (
+            origen.scheme == "https" and bool(origen.hostname)
+            and not (origen.path or origen.query or origen.fragment or origen.username)
+            and "@" not in valor and "*" not in valor and not any(c.isspace() for c in valor)
+            and origen.port != 0
+        )
+    except ValueError:
+        return False
 
 
 def debug_enabled():
@@ -42,6 +57,8 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 if not DEBUG:
     if len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith("django-insecure-"):
         raise ImproperlyConfigured("Genera una SECRET_KEY aleatoria de al menos 50 caracteres.")
+    if not all(origen_https_valido(origen) for origen in CSRF_TRUSTED_ORIGINS):
+        raise ImproperlyConfigured("CSRF_TRUSTED_ORIGINS requiere orígenes HTTPS sin rutas ni comodines.")
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -59,8 +76,21 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'Juegomania',
 ]
+
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -92,10 +122,17 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
+archivo_sqlite = env("SQLITE_PATH") or ("desarrollo.sqlite3" if DEBUG else "produccion.sqlite3")
+ruta_sqlite = (BASE_DIR / archivo_sqlite).resolve()
+if not DEBUG and ruta_sqlite in {
+    (BASE_DIR / nombre).resolve() for nombre in ("db.sqlite3", "desarrollo.sqlite3", "local.sqlite3")
+}:
+    raise ImproperlyConfigured("Usa una SQLITE_PATH exclusiva del servidor en producción.")
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / env("SQLITE_PATH", "desarrollo.sqlite3" if DEBUG else "produccion.sqlite3"),
+        "NAME": ruta_sqlite,
     }
 }
 
@@ -130,4 +167,4 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = BASE_DIR / (env("MEDIA_ROOT") or "media")

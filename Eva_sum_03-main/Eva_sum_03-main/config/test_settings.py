@@ -73,3 +73,26 @@ class EnvironmentTests(SimpleTestCase):
 
     def test_non_boolean_debug_value_does_not_activate_debug(self):
         self.assertFalse(read_settings(**self.production, DEBUG="tools:*")["DEBUG"])
+
+    def test_production_requires_specific_https_origins(self):
+        for origin in (
+            "http://juegos.example.org", "https://*.example.org", "https://juegos.example.org/login/",
+            "https://", "https://person@example.org", "https://juegos.example.org:99999",
+        ):
+            with self.subTest(origin=origin):
+                with self.assertRaisesMessage(ImproperlyConfigured, "CSRF_TRUSTED_ORIGINS"):
+                    read_settings(**self.production, CSRF_TRUSTED_ORIGINS=origin)
+
+    def test_production_does_not_use_development_or_legacy_database(self):
+        for name in ("db.sqlite3", "local.sqlite3", "datos/../desarrollo.sqlite3"):
+            with self.assertRaisesMessage(ImproperlyConfigured, "SQLITE_PATH"):
+                read_settings(**self.production, SQLITE_PATH=name)
+
+    def test_server_can_use_persistent_directories_without_proxy_headers(self):
+        config = read_settings(
+            **self.production, MEDIA_ROOT="persistente/media", SQLITE_PATH="persistente/tienda.sqlite3"
+        )
+        base = config["BASE_DIR"] / "persistente"
+        self.assertEqual(config["MEDIA_ROOT"], base / "media")
+        self.assertEqual(config["DATABASES"]["default"]["NAME"], base / "tienda.sqlite3")
+        self.assertNotIn("SECURE_PROXY_SSL_HEADER", config)
